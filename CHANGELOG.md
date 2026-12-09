@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.17.0](https://github.com/TaliaMarine/k8s-driller/compare/v2.16.4...v2.17.0) (2026-12-09)
+
+
+### Features
+
+* add sizing views and a ranked needs-attention panel ([bbca06e](https://github.com/TaliaMarine/k8s-driller/commit/bbca06ed344406cd666adf6779e69c2bf28cea70))
+
 ## [2.16.4](https://github.com/TaliaMarine/k8s-driller/compare/v2.16.3...v2.16.4) (2026-11-17)
 
 

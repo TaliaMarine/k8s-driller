@@ -249,6 +249,7 @@ All endpoints under `/api/v1`, JSON, session-cookie authenticated (except `/heal
 | `/api/v1/stream/nodes/{name}/distribution` | One node's pods, including not-Ready and recently-deleted ones | Feeds the Distribution honeycomb only (§7.1) — every other view/count uses the topic above instead |
 | `/api/v1/stream/workloads` | All pods across every node | Snapshot + patches, used by the cluster-wide Workloads view |
 | `/api/v1/stream/workloads/distribution` | All pods across every node, including not-Ready and recently-deleted ones | Cluster-wide counterpart to the node-scoped distribution topic; the Namespace Drilldown's honeycomb filters this client-side |
+| `/api/v1/stream/attention` | Ranked "needs attention" list | Snapshot on every recompute: `{items, counts}`, `items` already ordered most important first (§9.2) |
 | `/api/v1/stream/alerts` | Fired alerts (for an in-app toast/notification feed) | Event per alert fired |
 
 Event format: standard SSE `event:` + `data:` (JSON), with `event: snapshot` on connect and
@@ -275,6 +276,23 @@ menu items appear on the right, so it doesn't visually drift depending on role.
    since a node's Health already is the verdict. Clicking a node cell in any of the three filters the Node
    Card grid below via the name filter field, exactly like clicking a workload cell filters the pod list on
    the other views.
+
+   Above the resource-visualization card sits **Needs attention** (`AttentionPanel`): the backend's ranked
+   list (§9.2) shown in the order it arrives — the client never re-sorts — each row carrying a severity
+   word and icon (never colour alone), a one-line "why", and a link to where it can be acted on (a node or
+   namespace drilldown, or the Workloads list opened on that pod via `?pod=&ns=`). The first six rows show
+   by default; severity chips with counts filter the list. The app bar also carries a badge on every page
+   with the critical count, or the warning count when there are no criticals; info items are never badged.
+
+   Three further node-level tabs read the same data differently (all fed by the cluster stream, no new
+   endpoints except the history one): "Bullets" — per node and resource one bar of live usage with a tick at
+   the sum of requests and a hollow marker at the sum of limits, all on one scale whose right end is the
+   node's capacity (dashed when limits exceed it), so "full because of what is promised" and "full because
+   of what is used" look different; "Lanes" — the same three numbers as separate requests/usage/limits lanes;
+   and "Over time" — a node × hour heat grid for the last 24 h of memory or CPU, built client-side from
+   `GET /api/v1/history/nodes/{name}` (one call per node, on open and on "Reload", not on every SSE push),
+   shaded by the hour's average share of capacity with amber for hours at or above 90%. Hours without
+   samples are hatched, never drawn as zero; with no Prometheus the tab says so.
 2. **Node Drilldown** (`/nodes/:name`) — entered via card click with a shared-element/morph transition
    (not a hard route reload) so the node card visually expands into the detail header. Two sections:
    - "Wild West" list — pods missing request/limit, chips per missing dimension.
@@ -293,8 +311,9 @@ menu items appear on the right, so it doesn't visually drift depending on role.
    here) reuses the same row, scoping its pie to that namespace's own total requests instead.
 
 Above the filterable pod list, both the Node Drilldown and Workloads views (and the Namespace Drilldown)
-share a resource-visualization card with three tabs: "By workload" (treemap), "Bars" (stacked distribution
-bars), and "Distribution" — a honeycomb with one hexagon per pod, oldest-created first, colored by how close
+share a resource-visualization card with five tabs: "By workload" (treemap), "Bars" (stacked distribution
+bars), "Distribution", and the two sizing tabs "Request tiles" and "Fit map" (described below the
+Distribution paragraph). "Distribution" is a honeycomb with one hexagon per pod, oldest-created first, colored by how close
 usage sits to that pod's own request/limit ceiling using the same healthy/warning/critical severity scale as
 elsewhere. Unlike the other two tabs (and every pod count/pressure total in the app), Distribution
 deliberately also shows pods the rest of the app excludes: a pod whose own Ready condition is false renders
@@ -310,6 +329,21 @@ Kubernetes hasn't cleaned them up yet. This is why Distribution is fed by its ow
 rather than the same stream the pod list/treemap/bars use — those must keep excluding not-Ready/dead pods
 from every count and total, so the two paths diverge at the source instead of filtering client-side. Clicking
 a hexagon filters the pod list below to that pod, same as clicking a workload cell in the other two tabs.
+
+The sizing tabs answer "are these pods sized right?" on memory, from data already on the pod stream
+(`containers[].requestsMem/limitsMem`, `maxUsageMem` falling back to `usageMem`; the helpers are pure
+functions in `frontend/src/utils/sizing.ts`). They never raise a pressure state of their own — OOM-Risk and
+the rest stay the backend's (§9) — they only shade by the ratios below, so a pod's colour here can differ
+from its live OOM-Risk chip. Like the treemap they cover every pod in scope regardless of the list filters
+(kube-system included), and clicking a pod filters the list below.
+- **Request tiles** — per node, its largest pods (by the larger of request and peak) as tiles sized by that
+  value and coloured by peak ÷ request: green up to 1×, amber up to 2×, red above 2×; hatched when the pod
+  has no memory request or no usage figure.
+- **Fit map** — one dot per pod that has a memory request and a limit on every container: x = peak ÷
+  request, y = peak ÷ limit, both log-scaled 0.01×–10×, dot size = request. Reference lines at 0.5× and 2×
+  of request and at 90% of the limit (the backend's default OOM-Risk threshold, shown for orientation
+  only). Pods with no request, or without a limit on every container (a partial sum would understate the
+  ceiling), cannot be placed and are listed beside the plot.
 4. **Role Management** (`/admin/users`, admin-only) — table of OIDC users with role dropdown; the
    first-ever admin promotion flow (using the bootstrap token) is a distinct, clearly-labeled one-time
    screen, not mixed into routine role editing.
@@ -560,6 +594,33 @@ exactly when it matters most — a burst of pods being scheduled at once. (`inte
 
 All constants above are Helm-configurable (§8.4), not hardcoded, since "sensible defaults" vary by
 workload profile across clusters.
+
+### 9.2 Needs-attention ranking
+
+`internal/api/attention.go` (`deriveAttention`) is a pure function over the same `ClusterSummaryDTO` and
+`PodDTO`s the node cards and pod chips are built from. It adds **no pressure formula of its own**: every
+item is an existing flag or threshold from this section (node Health, OOM-Risk, Throttling-Risk,
+Overcommit, Wild-West), so the list can never disagree with the rest of the UI. It only orders them, and is
+published on the `attention` SSE topic by every `Recompute`.
+
+Order: **severity** first (critical → warning → info); then the **rule's priority** within the severity
+(rules that threaten a whole node outrank ones that threaten a single pod); then **magnitude** (how far past
+its threshold, worst first); then ID, so the order is stable between recomputes.
+
+| Severity | Rule (priority) | Condition |
+|---|---|---|
+| critical | Node not Ready (100) | `!ready`. Suppresses every other item for that node: its metrics are stale |
+| critical | Node memory pressure (90) | live memory `> 90%` of capacity (same threshold as the node Health label) |
+| critical | Node CPU pressure (80) | live CPU `> 90%` of capacity |
+| critical | Pod OOM-Risk (70) | the pod's OOM-Risk flag above; magnitude = usage ÷ summed memory limits |
+| warning | Pod Throttling-Risk (55) | the pod's Throttling-Risk flag above |
+| warning | Node memory overcommit (50) / CPU overcommit (40) | limits sum `>` allocatable; a warning, never critical, since it only bites if pods use their limits |
+| warning | Node cordoned (20) | `unschedulable`: a deliberate operator action, listed so it is not forgotten |
+| info | Node requests nearly full (30) | requested memory or CPU `≥ 90%` of allocatable: new pods may stay Pending |
+| info | Namespace Wild-West (10) | one item per namespace, not per pod, naming up to three of its pods; magnitude = pod count |
+
+Not ranked, deliberately: Wasteful (needs a Prometheus query per pod, and is a saving rather than a
+risk) and pods that are merely not Ready (too noisy during a rollout).
 
 ### 9.1 Analysis tab recommendation (extended algorithm)
 

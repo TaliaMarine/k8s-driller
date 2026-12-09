@@ -16,6 +16,8 @@ import PodRow from '@/components/PodRow.vue'
 import PodDetailPanel from '@/components/PodDetailPanel.vue'
 import TreemapPanel from '@/components/TreemapPanel.vue'
 import HexDistribution from '@/components/HexDistribution.vue'
+import PodRequestTiles from '@/components/PodRequestTiles.vue'
+import PodFitMap from '@/components/PodFitMap.vue'
 import type { TreemapItem } from '@/utils/treemap'
 
 const props = defineProps<{ name: string }>()
@@ -97,6 +99,11 @@ function clearAllFilters() {
   selectedWorkloadKey.value = null
 }
 
+// The tiles and fit map emit "namespace/name"; this namespace's pod list is searched by name alone.
+function selectPodByKey(key: string) {
+  selectPod(key.slice(key.indexOf('/') + 1))
+}
+
 function selectPod(name: string) {
   clearFilters()
   search.value = name
@@ -129,6 +136,8 @@ function selectPod(name: string) {
           <v-tab value="treemap" prepend-icon="mdi-chart-tree">By workload</v-tab>
           <v-tab value="bars" prepend-icon="mdi-chart-bar">Bars</v-tab>
           <v-tab value="distribution" prepend-icon="mdi-hexagon-outline">Distribution</v-tab>
+          <v-tab value="tiles" prepend-icon="mdi-view-dashboard-outline">Request tiles</v-tab>
+          <v-tab value="fit" prepend-icon="mdi-chart-scatter-plot">Fit map</v-tab>
         </v-tabs>
         <v-window v-model="resourceTab" class="flex-grow-1">
           <v-window-item value="treemap">
@@ -197,6 +206,16 @@ function selectPod(name: string) {
                 :format="formatMem"
                 @select="selectPod"
               />
+            </v-card-text>
+          </v-window-item>
+          <v-window-item value="tiles">
+            <v-card-text>
+              <PodRequestTiles :pods="nsPods" :per-node="9" @select="selectPodByKey" />
+            </v-card-text>
+          </v-window-item>
+          <v-window-item value="fit">
+            <v-card-text>
+              <PodFitMap :pods="nsPods" @select="selectPodByKey" />
             </v-card-text>
           </v-window-item>
         </v-window>

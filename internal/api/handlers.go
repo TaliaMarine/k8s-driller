@@ -354,6 +354,10 @@ func (s *Server) handleStreamNodeDistribution(w http.ResponseWriter, r *http.Req
 	s.hub.ServeHTTP(w, r, "node-distribution:"+r.PathValue("name"))
 }
 
+func (s *Server) handleStreamAttention(w http.ResponseWriter, r *http.Request) {
+	s.hub.ServeHTTP(w, r, "attention")
+}
+
 func (s *Server) handleStreamAlerts(w http.ResponseWriter, r *http.Request) {
 	s.hub.ServeHTTP(w, r, "alerts")
 }

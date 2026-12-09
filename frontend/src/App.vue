@@ -5,11 +5,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useClusterStore } from '@/stores/cluster'
+import { useAttentionStore } from '@/stores/attention'
 import ProfileDialog from '@/components/ProfileDialog.vue'
 
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
 const clusterStore = useClusterStore()
+const attentionStore = useAttentionStore()
 const router = useRouter()
 const route = useRoute()
 const vuetifyTheme = useTheme()
@@ -37,6 +39,17 @@ const statusColor = computed(() => {
     default:
       return 'critical'
   }
+})
+
+// The worst thing waiting for a human, visible on every page: criticals if any, else warnings.
+// Info items are deliberately not badged — they are configuration notes, not interruptions.
+const attentionBadge = computed(() => {
+  const c = attentionStore.attention?.counts
+  if (!c) return null
+  if (c.critical > 0)
+    return { color: 'critical', icon: 'mdi-alert-octagon', text: `${c.critical} critical` }
+  if (c.warning > 0) return { color: 'warning', icon: 'mdi-alert', text: `${c.warning} warning` }
+  return null
 })
 
 const displayName = computed(() => authStore.user?.name || authStore.user?.email || 'Account')
@@ -85,6 +98,18 @@ async function logout() {
         </router-link>
 
         <div class="app-bar-right">
+          <v-chip
+            v-if="authStore.isAuthenticated && attentionBadge"
+            :color="attentionBadge.color"
+            :prepend-icon="attentionBadge.icon"
+            :to="{ name: 'dashboard' }"
+            size="small"
+            class="mr-2"
+            variant="flat"
+            :title="`${attentionBadge.text}: see what needs attention`"
+          >
+            {{ attentionBadge.text }}
+          </v-chip>
           <v-chip
             v-if="authStore.isAuthenticated"
             :color="statusColor"

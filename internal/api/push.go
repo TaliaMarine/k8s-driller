@@ -27,6 +27,10 @@ func (s *Server) Recompute(reason string) {
 	s.hub.PublishSnapshot("workloads", allPods)
 	s.hub.PublishSnapshot("workloads-distribution", s.buildAllPodDistributionDTOs())
 
+	// Ranked from the very same summary and pod list the cards and chips are
+	// built from, so the list can never disagree with them (SPECS.md §9.2).
+	s.hub.PublishSnapshot("attention", deriveAttention(summary, allPods))
+
 	// Non-blocking: StartAlertWorker's single goroutine serializes actual
 	// evaluation, so a burst of recomputes here can queue at most one
 	// pending item — anything beyond that is dropped, since the item

@@ -18,6 +18,8 @@ import NodeDistributionChart from '@/components/NodeDistributionChart.vue'
 import type { DistSegment } from '@/components/NodeDistributionChart.vue'
 import TreemapPanel from '@/components/TreemapPanel.vue'
 import HexDistribution from '@/components/HexDistribution.vue'
+import PodRequestTiles from '@/components/PodRequestTiles.vue'
+import PodFitMap from '@/components/PodFitMap.vue'
 import type { TreemapItem } from '@/utils/treemap'
 
 const props = defineProps<{ name: string }>()
@@ -194,6 +196,8 @@ function selectPod(key: string) {
           <v-tab value="treemap" prepend-icon="mdi-chart-tree">By workload</v-tab>
           <v-tab value="bars" prepend-icon="mdi-chart-bar">Bars</v-tab>
           <v-tab value="distribution" prepend-icon="mdi-hexagon-outline">Distribution</v-tab>
+          <v-tab value="tiles" prepend-icon="mdi-view-dashboard-outline">Request tiles</v-tab>
+          <v-tab value="fit" prepend-icon="mdi-chart-scatter-plot">Fit map</v-tab>
         </v-tabs>
         <v-window v-model="resourceTab" class="flex-grow-1">
           <v-window-item value="treemap">
@@ -262,6 +266,16 @@ function selectPod(key: string) {
                 :format="formatMem"
                 @select="selectPod"
               />
+            </v-card-text>
+          </v-window-item>
+          <v-window-item value="tiles">
+            <v-card-text>
+              <PodRequestTiles :pods="pods ?? []" :per-node="24" @select="selectPod" />
+            </v-card-text>
+          </v-window-item>
+          <v-window-item value="fit">
+            <v-card-text>
+              <PodFitMap :pods="pods ?? []" @select="selectPod" />
             </v-card-text>
           </v-window-item>
         </v-window>

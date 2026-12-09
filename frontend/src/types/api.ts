@@ -189,3 +189,23 @@ export interface DrillerAlertConfigSpec {
   thresholds: AlertThresholds
   debounceMinutes: number
 }
+
+// GET /api/v1/stream/attention (internal/api/attention.go, SPECS.md §9.2): everything that needs a
+// human, already ranked most important first — the array order IS the ranking, so never re-sort it.
+export type AttentionSeverity = 'critical' | 'warning' | 'info'
+
+export interface AttentionItem {
+  id: string
+  severity: AttentionSeverity
+  kind: string
+  subjectKind: 'node' | 'pod' | 'namespace'
+  subject: string // node name, "namespace/name" for a pod, or a namespace name
+  node?: string
+  title: string
+  why: string
+}
+
+export interface AttentionData {
+  items: AttentionItem[]
+  counts: { critical: number; warning: number; info: number }
+}

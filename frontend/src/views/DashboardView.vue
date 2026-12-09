@@ -9,6 +9,10 @@ import type { TreemapItem } from '@/utils/treemap'
 import NodeDistributionChart from '@/components/NodeDistributionChart.vue'
 import type { DistSegment } from '@/components/NodeDistributionChart.vue'
 import NodeHexDistribution from '@/components/NodeHexDistribution.vue'
+import AttentionPanel from '@/components/AttentionPanel.vue'
+import NodeBullets from '@/components/NodeBullets.vue'
+import NodeLanes from '@/components/NodeLanes.vue'
+import NodeHeatOverTime from '@/components/NodeHeatOverTime.vue'
 
 const clusterStore = useClusterStore()
 const summary = computed(() => clusterStore.summary)
@@ -109,12 +113,17 @@ function clearNodeFilter() {
         </v-card-text>
       </v-card>
 
+      <AttentionPanel />
+
       <v-card class="mb-5" variant="flat" border>
         <div class="d-flex">
           <v-tabs v-model="resourceTab" direction="vertical" color="watch" class="resource-tabs">
             <v-tab value="treemap" prepend-icon="mdi-chart-tree">By Node</v-tab>
             <v-tab value="bars" prepend-icon="mdi-chart-bar">Bars</v-tab>
             <v-tab value="distribution" prepend-icon="mdi-hexagon-outline">Distribution</v-tab>
+            <v-tab value="bullets" prepend-icon="mdi-target">Bullets</v-tab>
+            <v-tab value="lanes" prepend-icon="mdi-chart-gantt">Lanes</v-tab>
+            <v-tab value="time" prepend-icon="mdi-grid">Over time</v-tab>
           </v-tabs>
           <v-window v-model="resourceTab" class="flex-grow-1">
             <v-window-item value="treemap">
@@ -170,6 +179,21 @@ function clearNodeFilter() {
             <v-window-item value="distribution">
               <v-card-text>
                 <NodeHexDistribution :nodes="summary.nodes" @select="selectNode" />
+              </v-card-text>
+            </v-window-item>
+            <v-window-item value="bullets">
+              <v-card-text>
+                <NodeBullets :nodes="summary.nodes" @select="selectNode" />
+              </v-card-text>
+            </v-window-item>
+            <v-window-item value="lanes">
+              <v-card-text>
+                <NodeLanes :nodes="summary.nodes" @select="selectNode" />
+              </v-card-text>
+            </v-window-item>
+            <v-window-item value="time">
+              <v-card-text>
+                <NodeHeatOverTime :nodes="summary.nodes" />
               </v-card-text>
             </v-window-item>
           </v-window>

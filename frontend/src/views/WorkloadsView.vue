@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useEventSource } from '@/composables/useEventSource'
 import { useClusterStore } from '@/stores/cluster'
 import type { PodDTO } from '@/types/api'
@@ -17,9 +17,12 @@ import PodRow from '@/components/PodRow.vue'
 import PodDetailPanel from '@/components/PodDetailPanel.vue'
 import TreemapPanel from '@/components/TreemapPanel.vue'
 import HexDistribution from '@/components/HexDistribution.vue'
+import PodRequestTiles from '@/components/PodRequestTiles.vue'
+import PodFitMap from '@/components/PodFitMap.vue'
 import type { TreemapItem } from '@/utils/treemap'
 
 const router = useRouter()
+const route = useRoute()
 const clusterStore = useClusterStore()
 
 const { status, data: pods } = useEventSource<PodDTO[]>('/api/v1/stream/workloads')
@@ -101,6 +104,20 @@ function goToNode(nodeName: string) {
 // array identity every time) never collapse a panel the user had open.
 const openPanels = ref<string[]>([])
 
+// Deep link from the Needs-attention panel (?pod=name&ns=namespace): search for that pod and open its
+// row. kube-system is hidden from the list by default, so a link into it has to switch it on.
+watch(
+  () => [route.query.pod, route.query.ns] as const,
+  ([pod, ns]) => {
+    if (typeof pod !== 'string' || !pod) return
+    clearFilters()
+    search.value = pod
+    if (ns === 'kube-system') includeKubeSystem.value = true
+    if (typeof ns === 'string' && ns) openPanels.value = [`${ns}/${pod}`]
+  },
+  { immediate: true },
+)
+
 const resourceTab = ref('treemap')
 const selectedWorkloadKey = ref<string | null>(null)
 
@@ -174,6 +191,8 @@ const distPodsByNode = computed<NodeHexGroup[]>(() => {
           <v-tab value="treemap" prepend-icon="mdi-chart-tree">By workload</v-tab>
           <v-tab value="bars" prepend-icon="mdi-chart-bar">Bars</v-tab>
           <v-tab value="distribution" prepend-icon="mdi-hexagon-outline">Distribution</v-tab>
+          <v-tab value="tiles" prepend-icon="mdi-view-dashboard-outline">Request tiles</v-tab>
+          <v-tab value="fit" prepend-icon="mdi-chart-scatter-plot">Fit map</v-tab>
         </v-tabs>
         <v-window v-model="resourceTab" class="flex-grow-1">
           <v-window-item value="treemap">
@@ -268,6 +287,16 @@ const distPodsByNode = computed<NodeHexGroup[]>(() => {
                   @select="selectPod"
                 />
               </template>
+            </v-card-text>
+          </v-window-item>
+          <v-window-item value="tiles">
+            <v-card-text>
+              <PodRequestTiles :pods="pods" :per-node="9" @select="selectPod" />
+            </v-card-text>
+          </v-window-item>
+          <v-window-item value="fit">
+            <v-card-text>
+              <PodFitMap :pods="pods" @select="selectPod" />
             </v-card-text>
           </v-window-item>
         </v-window>

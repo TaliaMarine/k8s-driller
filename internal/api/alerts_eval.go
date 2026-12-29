@@ -20,7 +20,9 @@ func (s *Server) evaluateAlerts(ctx context.Context, summary ClusterSummaryDTO, 
 
 	fireOrClear := func(cond bool, key, kind, subject, message string) {
 		if cond {
-			_ = s.alerts.Fire(ctx, key, alerts.Alert{Kind: kind, Subject: subject, Message: message})
+			if err := s.alerts.Fire(ctx, key, alerts.Alert{Kind: kind, Subject: subject, Message: message}); err != nil {
+				s.log.Warn("failed to fire alert", "key", key, "kind", kind, "subject", subject, "err", err)
+			}
 		} else {
 			s.alerts.Clear(key)
 		}

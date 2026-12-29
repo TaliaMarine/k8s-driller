@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.17.1](https://github.com/TaliaMarine/k8s-driller/compare/v2.17.0...v2.17.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* log webhook alert delivery failures instead of discarding them ([573315a](https://github.com/TaliaMarine/k8s-driller/commit/573315ac17ecbfb5800af802af87a43759daaf36))
+* log webhook alert delivery failures instead of discarding them ([81ee592](https://github.com/TaliaMarine/k8s-driller/commit/81ee5920c555ffec0ceee27a5cb4f5b941bc8cea))
+
 ## [2.17.0](https://github.com/TaliaMarine/k8s-driller/compare/v2.16.4...v2.17.0) (2026-12-09)
 
 
